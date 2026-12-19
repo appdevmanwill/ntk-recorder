@@ -12,6 +12,7 @@ final class Capture implements Runnable {
     interface Sink {
         void level(long frames,int peak,boolean quietPause,String route);
         void done(File raw,File clean,double learned,String warning);
+        void copied(File file,String warning);
     }
     final Mode mode;
     final File folder;
@@ -23,17 +24,45 @@ final class Capture implements Runnable {
     final int quietSeconds;
     volatile int gain;
     volatile boolean manualPause, cleanup, stopping;
+    final java.util.concurrent.atomic.AtomicBoolean snapshotRequest=new java.util.concurrent.atomic.AtomicBoolean();
+    volatile boolean snapshotBusy; int snapshotNumber;
     Capture(Mode mode,File folder,String name,AudioDeviceInfo input,boolean unprocessed,double hum,boolean cleanup,int gain,int quietSeconds,Sink sink){
         this.mode=mode;this.folder=folder;this.name=name;this.input=input;this.unprocessed=unprocessed;this.hum=hum;this.cleanup=cleanup;this.gain=gain;this.quietSeconds=quietSeconds;this.sink=sink;
     }
     void start(){new Thread(this,"NTK-Recorder-Capture").start();}
     void stop(){stopping=true;}
+    boolean requestCopy(){if(mode==Mode.LEARN||stopping||snapshotBusy)return false;snapshotBusy=true;snapshotRequest.set(true);return true;}
     private static File finish(AudioCore.Wav file,File path) throws IOException {
         if(file==null)return null;
         try{file.close();}catch(IOException x){throw x;}
         if(file.frames()==0){if(path.exists())path.delete();return null;}
         final File out=new File(path.getParentFile(),path.getName().substring(0,path.getName().length()-5));
         Files.move(path.toPath(),out.toPath());return out;
+    }
+    private void copyIfRequested(File rawPart,long frames){
+        if(!snapshotRequest.getAndSet(false))return;
+        if(frames<1){snapshotBusy=false;sink.copied(null,"No audio yet. Wait a moment and try again.");return;}
+        final RandomAccessFile inputFile;
+        try{inputFile=new RandomAccessFile(rawPart,"r");inputFile.seek(44);}
+        catch(IOException x){snapshotBusy=false;sink.copied(null,"Live copy unavailable. The take is still being saved.");return;}
+        final File part=new File(folder,name+" - Live "+(++snapshotNumber)+".wav.part");
+        new Thread(()->{
+            File result=null;String problem=null;
+            try(RandomAccessFile in=inputFile){
+                AudioCore.Wav snapshot=new AudioCore.Wav(part);boolean complete=false;
+                try{
+                    byte[] pcm=new byte[8192];short[] shorts=new short[4096];long remaining=frames;
+                    while(remaining>0){
+                        int n=(int)Math.min(shorts.length,remaining);in.readFully(pcm,0,n*2);
+                        for(int i=0;i<n;i++)shorts[i]=(short)((pcm[i*2]&255)|((pcm[i*2+1]&255)<<8));
+                        snapshot.write(shorts,n);remaining-=n;
+                    }
+                    complete=true;
+                }finally{if(!complete)try{snapshot.close();}catch(IOException ignored){}}
+                result=finish(snapshot,part);
+            }catch(Exception x){problem="Live copy could not be completed. The full take was not changed.";}
+            finally{snapshotBusy=false;sink.copied(result,problem);}
+        },"NTK-Recorder-Live-Copy").start();
     }
     @Override public void run(){
         AudioRecord mic=null; AudioCore.Wav raw=null,clean=null;File outRaw=null,outClean=null;
@@ -80,6 +109,7 @@ final class Capture implements Runnable {
                     else{quietFrames=0;soundFrames+=n;if(soundFrames>=RATE/10L)autoPaused=false;}
                 }else{quietFrames=0;soundFrames=0;autoPaused=false;}
                 if(!manualPause&&!autoPaused){int add=(int)Math.min(n,RATE*120L-written);raw.write(orig,add);clean.write(filtered,add);written+=add;usedClean|=nowClean;}
+                copyIfRequested(rawPart,written);
                 long now=SystemClock.elapsedRealtime();
                 if(now-lastCheckpoint>=900&&written>0){raw.checkpoint();clean.checkpoint();lastCheckpoint=now;}
                 if(now-lastUpdate>=100){if(mic!=null){AudioDeviceInfo active=mic.getRoutedDevice();if(active!=null){if(input!=null&&input.getId()!=active.getId()){issue="The selected input changed. Captured audio was saved.";break;}route=active.getProductName().toString();}}sink.level(written,peak,autoPaused,route);lastUpdate=now;}
@@ -90,6 +120,7 @@ final class Capture implements Runnable {
          catch(Exception x){issue="Could not complete the recording. Open Recording files to check for a recovery copy.";}
         finally{
             if(mic!=null){try{mic.stop();}catch(IllegalStateException ignored){}mic.release();}
+            copyIfRequested(rawPart,written);
             try{outRaw=finish(raw,rawPart);}catch(IOException x){issue="The original was interrupted. Try Recovery in Recording files.";}
             try{
                 if(usedClean)outClean=finish(clean,cleanPart);
@@ -99,5 +130,6 @@ final class Capture implements Runnable {
         }
     }
 }
+
 
 

@@ -42,7 +42,7 @@ try{[void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Pat
 $aligned=Join-Path $out 'aligned.apk'
 & (Join-Path $bt 'zipalign.exe') -f 4 $resApk $aligned
 if($LASTEXITCODE -ne 0){throw 'APK alignment failed'}
-$apk=Join-Path $out 'NTK-Recorder-Android-Preview-1.apk'
+$apk=Join-Path $out 'NTK-Recorder-Android-Preview-2.apk'
 & (Join-Path $bt 'apksigner.bat') sign --ks $env:NTK_ANDROID_KEYSTORE --ks-key-alias recorder --ks-pass env:NTK_ANDROID_KEYPASS --out $apk $aligned
 if($LASTEXITCODE -ne 0){throw 'APK signing failed'}
 & (Join-Path $bt 'apksigner.bat') verify --verbose --print-certs $apk
@@ -50,6 +50,7 @@ if($LASTEXITCODE -ne 0){throw 'Invalid APK signature'}
 & $aapt dump badging $apk | Select-String -Pattern '^package:|^sdkVersion:|^targetSdkVersion:|^uses-permission:|^launchable-activity:'
 if($LASTEXITCODE -ne 0){throw 'APK metadata check failed'}
 $sha=(Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
-"$sha  NTK-Recorder-Android-Preview-1.apk" | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding ASCII
+"$sha  NTK-Recorder-Android-Preview-2.apk" | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding ASCII
 Get-Item -LiteralPath $apk | Select-Object Name,Length
+
 

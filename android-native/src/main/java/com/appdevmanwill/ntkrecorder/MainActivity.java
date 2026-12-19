@@ -19,13 +19,14 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public final class MainActivity extends Activity {
-    private static final int ASK_MIC=7,SAVE_FILE=12;
+    private static final int ASK_MIC=7,OPEN_FOLDER=12;
     private static final int FILL=-1,WRAP=-2;
     private int bg,card,well,edge,ink,muted,accent,accentText,action,actionText;
     private AudioManager audio;
     private AudioDeviceInfo chosen;
     private android.content.SharedPreferences prefs;
-    private File folder,latestRaw,latestClean,pendingExport;
+    private File folder; private PhoneTakes.Entry latestRaw,latestClean;
+    private boolean fileDesk; private int filesLimit=30; private TextView filesStatus; private String filesMessage="";
     private Capture current;
     private MediaPlayer player;
     private boolean settings=false,mini=false,cleanup=true,quiet=false,askingMic=false,ending=false;
@@ -34,7 +35,7 @@ public final class MainActivity extends Activity {
     private String message="Ready. Tap Record to start.";
     private TextView clock,stage,status,routeText,gainText,meterText;
     private ProgressBar meter;
-    private Button record,pause,stop,miniBtn,cleanBtn,rawSave,cleanSave,play,style,files;
+    private Button record,pause,stop,miniBtn,cleanBtn,play,style,files,liveCopy;
     private ScrollView scroll;
 
     @Override public void onCreate(Bundle state){
@@ -45,7 +46,6 @@ public final class MainActivity extends Activity {
         if(!folder.isDirectory()&&!folder.mkdirs())message="Could not create local recording storage.";
         audio=(AudioManager)getSystemService(AUDIO_SERVICE);
         recoverFiles();
-        if(state!=null){String n=state.getString("pending",null);if(n!=null&&n.equals(new File(n).getName())){File f=new File(folder,n);if(f.isFile())pendingExport=f;}}
         layout();
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -75,7 +75,7 @@ public final class MainActivity extends Activity {
     }
     private LinearLayout panel(int color){LinearLayout l=stack();l.setBackground(box(color,edge,16));l.setPadding(dp(13),dp(12),dp(13),dp(12));return l;}
     private static void avail(Button b,boolean enabled){if(b!=null){b.setEnabled(enabled);b.setAlpha(enabled?1f:.46f);}}
-    private void layout(){
+    private void layout(){if(fileDesk){showFiles();return;}
         palette();scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg);
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);scroll.setOnApplyWindowInsetsListener((v,w)->{android.graphics.Insets i=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(i.left,i.top,i.right,i.bottom);return w;});}
         else{getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);}
@@ -95,6 +95,7 @@ public final class MainActivity extends Activity {
         TextView scale=text("−60        −48        −36        −24        −12        0",10,muted,false);scale.setGravity(Gravity.CENTER);add(g,scale,1);add(desk,g,7);add(outer,desk,8);
         record=button("Record",2,v->request(Capture.Mode.MIC));pause=button("Pause",0,v->{if(current!=null&&!ending){current.manualPause=!(current.manualPause||quiet);if(quiet)tell("Auto silence is enabled. Recording resumes when the input returns.");else tell(current.manualPause?"Paused. Tap Resume or Stop and save.":"Recording locally.");update();}});
         stop=button("Stop and save",2,v->stopNow("Finishing your WAV files…"));pair(outer,8,record,pause,stop);
+        liveCopy=button("Save live copy",0,v->takeLiveCopy());add(outer,liveCopy,0);
         LinearLayout lower=panel(card);status=text(message,14,ink,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(lower,status,0);
         routeText=text(route,12,muted,false);add(lower,routeText,4);
         if(settings&&!mini)settingsControls(lower);
@@ -108,9 +109,7 @@ public final class MainActivity extends Activity {
         }else{cleanBtn=makeCleanup();add(lower,cleanBtn,7);}
         if(latestRaw!=null&&!settings&&!mini){
             play=button("Play latest take",0,v->playFile(latestClean!=null?latestClean:latestRaw));add(lower,play,8);
-            rawSave=button("Export original WAV",0,v->export(latestRaw));cleanSave=latestClean!=null?button("Export cleaned WAV",0,v->export(latestClean)):null;
-            if(cleanSave!=null)pair(lower,7,rawSave,cleanSave);else add(lower,rawSave,7);
-        }else{play=rawSave=cleanSave=null;}
+}else{play=null;}
         add(outer,lower,8);
         files=button("Recording files",0,v->browse());miniBtn=button(mini?"Expand":"Mini mode",0,v->{mini=!mini;settings=false;layout();});
         pair(outer,8,files,miniBtn);
@@ -148,7 +147,7 @@ public final class MainActivity extends Activity {
         else{meter.setProgress(0);meterText.setText("−∞ dBFS");}
         avail(record,!running&&!askingMic);avail(stop,running&&!ending);avail(pause,running&&!learn&&!ending&&!quiet);
         pause.setText(quiet?"Auto paused":running&&current.manualPause?"Resume":"Pause");
-        avail(files,!running);avail(play,!running);avail(rawSave,!running);avail(cleanSave,!running);
+        avail(files,!running);avail(play,!running);avail(liveCopy,running&&!learn&&!ending&&frames>0&&!current.snapshotBusy);
     }
     private Capture.Mode requested;
     private void request(Capture.Mode mode){
@@ -178,23 +177,37 @@ public final class MainActivity extends Activity {
                 if(auto!=quiet){quiet=auto;tell(auto?"Paused for silence. Sound will resume the take.":"Recording locally.");}
                 update();
             });}
-            public void done(File raw,File clean,double hz,String issue){runOnUiThread(()->{
+            public void copied(File file,String warning){
+                PhoneTakes.Entry copy=null;String note=warning;
+                if(file!=null&&warning==null){
+                    try{copy=PhoneTakes.save(MainActivity.this,file,null).raw;}catch(IOException e){copy=new PhoneTakes.Entry(file);note="Live copy kept in Recorder storage.";}
+                }
+                final String resultNote=note;final PhoneTakes.Entry saved=copy;
+                runOnUiThread(()->{if(!isDestroyed()){tell(resultNote!=null?resultNote:saved!=null?(saved.shared()?"Live copy saved to Music / NTK Recorder.":"Live copy saved in Recording files."):"No live copy available.");update();}});
+            }
+            public void done(File raw,File clean,double hz,String issue){
+                PhoneTakes.Pair result=null;String detail=issue;
+                if(raw!=null){
+                    try{result=PhoneTakes.save(MainActivity.this,raw,clean);}catch(IOException e){result=new PhoneTakes.Pair(new PhoneTakes.Entry(raw),clean==null?null:new PhoneTakes.Entry(clean));detail=issue==null?"Phone folder unavailable. WAV saved in Recorder storage.":issue+" WAV kept in Recorder storage.";}
+                }
+                final PhoneTakes.Pair saved=result;final String warning=detail;
+                runOnUiThread(()->{
                 if(isDestroyed())return;current=null;ending=false;quiet=false;
                 if(mode==Capture.Mode.LEARN){if(Double.isFinite(hz)){learned=hz;tell(String.format(Locale.ROOT,"Hum profile ready: %.2f Hz. No calibration audio was saved.",hz));}
-                  else tell(issue!=null?issue:"No clear hum found. The existing setting remains available.");}
-                else if(raw!=null){latestRaw=raw;latestClean=clean;settings=false;tell(issue!=null?issue:clean!=null?"Original and cleaned WAV saved.":"Original WAV saved.");}
-                else tell(issue!=null?issue:"No audio was captured.");
+                  else tell(warning!=null?warning:"No clear hum found. The existing setting remains available.");}
+                else if(saved!=null){latestRaw=saved.raw;latestClean=saved.clean;settings=false;String at=latestRaw.shared()?" Music / NTK Recorder.":" Recorder storage.";tell(warning!=null?warning:(latestClean!=null?"Original and cleaned WAV saved in":"Original WAV saved in")+at);}
+                else tell(warning!=null?warning:"No audio was captured.");
                 layout();
             });}
         });
         current=task;tell(mode==Capture.Mode.LEARN?"Learning hum. Keep the input quiet except for the generator.":mode==Capture.Mode.DEMO?"Recording a test tone. Microphone is not used.":"Recording locally. Keep the app open.");
         layout();task.start();
     }
+    private void takeLiveCopy(){if(current!=null&&current.requestCopy()){tell("Saving a snapshot. The full take is still recording.");update();}}
     private void stopNow(String text){if(current!=null&&!ending){ending=true;current.stop();tell(text);update();}}
     @Override protected void onStop(){super.onStop();stopNow("Leaving the app. Saving any captured audio.");releasePlayer();}
     @Override protected void onDestroy(){if(current!=null)current.stop();releasePlayer();super.onDestroy();}
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);layout();}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(pendingExport!=null)b.putString("pending",pendingExport.getName());}
     private void recoverFiles(){
         File[] list=folder.listFiles((d,n)->n.endsWith(".wav.part"));if(list==null)return;int recovered=0;
         for(File p:list)try{if(AudioCore.repair(p)){String n=p.getName();File f=new File(folder,n.substring(0,n.length()-9)+" - Recovered.wav");if(!f.exists()&&p.renameTo(f))recovered++;}}catch(IOException ignored){}
@@ -202,30 +215,96 @@ public final class MainActivity extends Activity {
     }
     private void browse(){
         if(current!=null)return;
-        File[] choices=folder.listFiles((d,n)->n.endsWith(".wav"));if(choices==null||choices.length==0){tell("No saved files yet. Try a test tone in Settings.");return;}
-        Arrays.sort(choices,(a,b)->Long.compare(b.lastModified(),a.lastModified()));String[] names=Arrays.stream(choices).map(File::getName).toArray(String[]::new);
-        new AlertDialog.Builder(this).setTitle("Recording files").setItems(names,(d,i)->{
-            File x=choices[i];new AlertDialog.Builder(this).setTitle(x.getName()).setItems(new String[]{"Play recording","Export WAV"},(dialog,n)->{if(n==0)playFile(x);else export(x);}).setNegativeButton("Close",null).show();}).setNegativeButton("Close",null).show();
+        releasePlayer();fileDesk=true;filesMessage="";showFiles();
     }
+    @Override public void onBackPressed(){
+        if(fileDesk){fileDesk=false;layout();}
+        else super.onBackPressed();
+    }
+    private void filesFeedback(String s){filesMessage=s;if(fileDesk&&filesStatus!=null)filesStatus.setText(s);else tell(s);}
+    private void showFiles(){
+        palette();ScrollView screen=new ScrollView(this);screen.setFillViewport(true);screen.setBackgroundColor(bg);
+        if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);screen.setOnApplyWindowInsetsListener((v,w)->{android.graphics.Insets in=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(in.left,in.top,in.right,in.bottom);return w;});}
+        LinearLayout page=stack();page.setPadding(dp(14),dp(8),dp(14),dp(18));screen.addView(page,new ScrollView.LayoutParams(FILL,WRAP));setContentView(screen);
+        if(Build.VERSION.SDK_INT>=30)screen.post(()->{WindowInsetsController ctl=screen.getWindowInsetsController();if(ctl!=null){int bars=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;ctl.setSystemBarsAppearance(dark?0:bars,bars);}});
+        add(page,button("Back to Recorder",0,v->{releasePlayer();fileDesk=false;layout();}),4);
+        add(page,text("Recording files",28,ink,true),12);
+        LinearLayout locations=panel(card);
+        add(locations,text(PhoneTakes.available()?"Phone storage › Music › NTK Recorder":"Recorder storage · this phone",15,ink,true),0);
+        add(locations,text(PhoneTakes.available()?"New takes save here automatically. Older or recovered takes marked Recorder storage are managed here too.":"This Android version keeps takes inside Recorder. Use the controls below to play, check, rename or delete them.",13,muted,false),4);
+        if(PhoneTakes.available())add(locations,button("Open phone folder",0,v->openPhoneFolder()),7);
+        add(page,locations,7);filesStatus=text(filesMessage,13,ink,false);filesStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(page,filesStatus,6);
+        List<PhoneTakes.Entry> items=PhoneTakes.list(this,folder);
+        if(items.isEmpty()){add(page,text("No recordings yet.",15,muted,false),8);return;}
+        int count=Math.min(items.size(),filesLimit);
+        for(int n=0;n<count;n++){
+            PhoneTakes.Entry f=items.get(n);LinearLayout item=panel(card);add(item,text(f.name,15,ink,true),0);
+            String details=(f.shared()?"Phone folder":"Recorder storage")+" · "+String.format(Locale.getDefault(),"%.1f KB",f.bytes/1024.0)+" · "+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new Date(f.updated));
+            add(item,text(details,12,muted,false),3);
+            Button p=button("Play",1,v->playFile(f));p.setContentDescription("Play "+f.name);
+            Button m=button("Manage",0,v->fileActions(f));m.setContentDescription("Manage "+f.name);
+            pair(item,7,p,m);add(page,item,8);
+        }
+        if(count<items.size())add(page,button("Show more recordings",0,v->{filesLimit+=30;showFiles();}),9);
+    }
+    private void openPhoneFolder(){
+        android.net.Uri dir=android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents","primary:Music/NTK Recorder");
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*").putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,dir);
+        try{startActivityForResult(pick,OPEN_FOLDER);}catch(Exception x){filesFeedback("Manage takes here, or open Music / NTK Recorder in Android Files.");}
+    }
+    private void fileActions(PhoneTakes.Entry f){
+        String[] options={"Play recording","Rename","Delete"};
+        new AlertDialog.Builder(this).setTitle(f.name).setItems(options,(d,n)->{if(n==0)playFile(f);else if(n==1)renameTake(f);else confirmDelete(f);}).setNegativeButton("Close",null).show();
+    }
+    private void renameTake(PhoneTakes.Entry f){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
+        field.setText(f.name.substring(0,f.name.length()-4));field.setSelectAllOnFocus(true);field.setContentDescription("New recording name");
+        LinearLayout inset=stack();inset.setPadding(dp(18),dp(4),dp(18),dp(6));inset.addView(field);
+        AlertDialog modal=new AlertDialog.Builder(this).setTitle("Rename recording").setView(inset).setNegativeButton("Cancel",null).setPositiveButton("Rename",null).create();
+        modal.setOnShowListener(z->{modal.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+            String n=field.getText().toString().trim();if(n.toLowerCase(Locale.ROOT).endsWith(".wav"))n=n.substring(0,n.length()-4).trim();
+            if(n.isEmpty()||n.startsWith(".")||n.indexOf('/')>=0||n.indexOf((char)92)>=0||n.chars().anyMatch(c->c<32)){field.setError("Enter a name without slashes.");return;}
+            if((n+".wav").equals(f.name)){modal.dismiss();return;}
+            releasePlayer();
+            try{
+                PhoneTakes.Entry saved=PhoneTakes.rename(this,folder,f,n+".wav");
+                if(f.same(latestRaw))latestRaw=saved;if(f.same(latestClean))latestClean=saved;
+                modal.dismiss();filesFeedback("Renamed to "+saved.name+".");showFiles();
+            }catch(Exception e){field.setError(e instanceof IOException&&e.getMessage()!=null?e.getMessage():"Could not rename this recording.");}
+        });field.requestFocus();});
+        modal.show();
+    }
+    private void confirmDelete(PhoneTakes.Entry f){
+        new AlertDialog.Builder(this).setTitle("Delete this recording?")
+          .setMessage(f.name+" will be removed from "+(f.shared()?"Music / NTK Recorder":"Recorder storage")+". Other takes are not affected.")
+          .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,x)->{
+              releasePlayer();
+              if(PhoneTakes.delete(this,folder,f)){if(f.same(latestRaw))latestRaw=null;if(f.same(latestClean))latestClean=null;filesFeedback("Recording deleted.");showFiles();}
+              else filesFeedback("Could not delete the recording.");
+          }).show();
+    }
+
+
     private void releasePlayer(){if(player!=null){player.release();player=null;}}
-    private void playFile(File f){
-        if(f==null||current!=null)return;
-        if(player!=null){releasePlayer();tell("Playback stopped.");return;}
-        try{MediaPlayer p=new MediaPlayer();player=p;p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());p.setDataSource(f.getAbsolutePath());p.setOnPreparedListener(m->{if(player==m){m.start();tell("Playing "+f.getName()+" · tap Play again to stop.");}});p.setOnCompletionListener(m->{if(player==m){releasePlayer();tell("Playback ended.");}});p.setOnErrorListener((m,a,b)->{if(player==m){releasePlayer();tell("Android could not play this file.");}return true;});p.prepareAsync();}
-        catch(Exception x){releasePlayer();tell("Could not play that recording.");}
-    }
-    private void export(File f){
-        if(f==null||current!=null)return;releasePlayer();pendingExport=f;
-        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/wav").putExtra(Intent.EXTRA_TITLE,f.getName());
-        try{startActivityForResult(i,SAVE_FILE);}catch(Exception x){pendingExport=null;tell("No Android file picker was available.");}
+    private void playFile(PhoneTakes.Entry f){if(f!=null)play(f.name,f.file,f.uri);}
+    private void play(String name,File file,android.net.Uri uri){
+        if(current!=null)return;
+        if(player!=null){releasePlayer();filesFeedback("Playback stopped.");return;}
+        try{
+            MediaPlayer p=new MediaPlayer();player=p;
+            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+            if(uri!=null)p.setDataSource(this,uri);else try(FileInputStream in=new FileInputStream(file)){p.setDataSource(in.getFD());}
+            p.setOnPreparedListener(m->{if(player==m){m.start();filesFeedback("Playing "+name+" · tap Play again to stop.");}});
+            p.setOnCompletionListener(m->{if(player==m){releasePlayer();filesFeedback("Playback ended.");}});
+            p.setOnErrorListener((m,a,b)->{if(player==m){releasePlayer();filesFeedback("Could not play this file. It may have moved or been deleted.");}return true;});
+            p.prepareAsync();
+        }catch(Exception x){releasePlayer();filesFeedback("Could not play that recording.");}
     }
     @Override protected void onActivityResult(int req,int res,Intent data){
-        super.onActivityResult(req,res,data);if(req!=SAVE_FILE)return;File f=pendingExport;pendingExport=null;
-        if(res!=RESULT_OK||data==null||data.getData()==null||f==null)return;
-        android.net.Uri dest=data.getData();
-        new Thread(()->{boolean good;try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(dest,"w")){if(out==null)throw new IOException("No output");byte[] tmp=new byte[32768];int n;while((n=in.read(tmp))>=0){if(n>0)out.write(tmp,0,n);}out.flush();good=true;}catch(Exception ex){good=false;}
-          final boolean pass=good;runOnUiThread(()->{if(!isDestroyed())tell(pass?"WAV exported to the location you chose.":"Export did not finish. The original is still in Recording files.");});}).start();
+        super.onActivityResult(req,res,data);
+        if(req==OPEN_FOLDER&&res==RESULT_OK&&data!=null&&data.getData()!=null)play("selected audio",null,data.getData());
     }
 }
+
 
 
