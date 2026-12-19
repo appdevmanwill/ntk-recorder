@@ -1,5 +1,7 @@
-# NTK Recorder Browser Studio preview
-Extract the complete ZIP and serve the files from an HTTPS static web host. For local testing, localhost is sufficient. Open index.html through the host, not as a double-clicked file. No Python service, backend, login, or database is needed in production.
+# NTK Recorder Level Desk browser preview
+Extract the ZIP and serve its files over HTTPS. For local testing, use localhost. Open index.html through the host, not by double-clicking. All capture and audio processing happens in the browser; no backend is required.
 
-The page records short takes locally using the browser's MediaRecorder format (commonly Opus/WebM, or MP4 where supported). No audio is uploaded. Takes are temporary; download before replacing them, refreshing, or closing. The two minute preview limit is intentional. The test tone does not use the microphone. This build does not provide desktop cleanup, recovery, or a native Android app. The optional self-host download link is for the public page; a self-host package does not include a nested copy of itself.
+Start with Settings > Record test tone. This generates 440 Hz plus 50 Hz noise and requires no microphone. For a real take, press Record, approve the microphone, and Stop and save. Download both WAV files before refreshing or leaving. The original WAV is not passed through the cleanup filter but does use the selected recording level. Learn generator hum is a browser implementation for steady tones around 50 Hz and does not save calibration audio. Audition it on your actual mixer before relying on it. Mini mode is compact within the tab, not always on top. Monitoring defaults to off; use headphones. Browser device visibility varies.
+
+This preview is limited to two-minute WAV takes and doesn't offer native MP3/AAC/Ogg export, automatic fault/silence pause, durable recovery or a native Android app. The self-host ZIP link on the site downloads the canonical hosted package; the ZIP does not contain itself.
 
