@@ -54,22 +54,35 @@ function wav(parts,rate){
 function baseName(){return (E('name').value.trim().replace(/[^\p{L}\p{N} ._-]/gu,'_').replace(/^[. ]+|[. ]+$/g,'')||'Voice take')+' - '+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');}
 function releaseFiles(){for(const f of files)URL.revokeObjectURL(f);files=[];}
 function blobLink(node,blob,name){const u=URL.createObjectURL(blob);files.push(u);node.href=u;node.download=name;return u;}
-async function refreshRecovery(){
- if(!recoveryOpen)return;
+async function refreshRecovery({discover=false,autoOpen=false}={}){
+ if(!recoveryOpen&&!discover)return;
  const s=E('saved'),prior=s.value;
  try{
   const takes=await RecorderRecovery.list();
+  const interrupted=takes.find(t=>t.frames>0&&t.status!=='stopped');
+  E('recovery-found').hidden=!takes.length;
+  E('recovery-found-label').textContent=interrupted?'An interrupted take is available.':'Local recovery copies are available.';
+  if(autoOpen&&interrupted&&!job&&!busy){
+   recoveryOpen=true;E('recovery').hidden=false;E('files').setAttribute('aria-expanded','true');
+  }
+  if(!recoveryOpen)return;
   s.replaceChildren(new Option(takes.length?'Select a recording':'No saved takes',''));
   for(const rec of takes){
    const sec=(rec.frames/rec.rate).toFixed(1);
    const mark=rec.status==='stopped'?'Stopped':'In progress or interrupted';
    s.add(new Option(rec.name+' · '+sec+' s · '+mark,rec.id));
   }
-  if([...s.options].some(o=>o.value===prior))s.value=prior;
+  if([...s.options].some(o=>o.value===prior)&&prior)s.value=prior;
+  else if(autoOpen&&interrupted)s.value=interrupted.id;
  }catch{E('backup-state').textContent='Browser recovery storage is unavailable.';}
  state();
 }
-function backupFailed(j){j.backupFailed=true;E('backup-state').textContent='Recovery copy could not be saved. Download your WAV when you stop.';}
+function backupFailed(j){
+ j.backupFailed=true;
+ const message='Recovery storage is full or unavailable. Stop and download your WAV before closing.';
+ E('backup-state').textContent=message;
+ if(job===j&&!j.stopping)E('status').textContent=message;
+}
 function queueBackup(j,closed=false){
  if(!j.backupId||j.backupFailed)return;
  const blocks=j.pending.splice(0),cleanUsed=j.cleanUsed;
@@ -77,7 +90,7 @@ function queueBackup(j,closed=false){
   if(j.backupFailed)return;
   if(!await RecorderRecovery.append(j.backupId,blocks,cleanUsed,closed))backupFailed(j);
  }).catch(()=>backupFailed(j));
- if(closed)j.backupQueue.then(()=>refreshRecovery());
+ if(closed)j.backupQueue.then(()=>refreshRecovery({discover:true}));
 }
 function showWavs(name,rate,raw,clean,cleanUsed,extra,choice){
  releaseFiles();const source=blobLink(E('save'),wav(raw,rate),name+'.wav');
@@ -199,7 +212,14 @@ function setPaused(j,reason){
 E('pause').onclick=()=>{if(job&&!job.stopping)setPaused(job,job.paused?false:'manual');};
 E('settings').onclick=()=>{const open=E('setup').hidden;E('setup').hidden=!open;E('studio-controls').hidden=open;E('settings').setAttribute('aria-expanded',String(open));E('settings').textContent=open?'Back to Record':'Settings';};
 E('mini').onclick=()=>{const on=E('desk').classList.toggle('compact');E('mini').textContent=on?'Expand':'Mini mode';E('mini').setAttribute('aria-pressed',String(on));};
-E('files').onclick=()=>{recoveryOpen=!recoveryOpen;E('recovery').hidden=!recoveryOpen;E('files').setAttribute('aria-expanded',String(recoveryOpen));if(recoveryOpen){refreshRecovery();E('recovery').scrollIntoView({block:'nearest'});}};
+function openRecordingFiles(open){
+ recoveryOpen=open;E('recovery').hidden=!open;E('files').setAttribute('aria-expanded',String(open));
+ if(open){refreshRecovery();E('recovery').scrollIntoView({block:'nearest'});}
+}
+E('files').onclick=()=>openRecordingFiles(!recoveryOpen);
+E('open-recovery').onclick=()=>{openRecordingFiles(true);E('saved').focus();};
+refreshRecovery({discover:true,autoOpen:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&job)queueBackup(job);});
 E('saved').onchange=state;
 E('recover').onclick=async()=>{
  if(job||busy||!E('saved').value)return;
