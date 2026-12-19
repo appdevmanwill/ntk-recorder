@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Try NTK Recorder in your browser and review the next editions."><title>NTK Recorder | Browser Studio</title><link rel="stylesheet" href="studio.css"><script defer src="studio.js"></script></head>
+<body><header><a class="brand" href="./">NTK <span>RECORDER</span></a><nav aria-label="Sections"><a href="#studio">Studio</a><a href="#editions">Editions</a><a href="#review">Features</a></nav></header>
+<main><div class="intro"><p class="eyebrow">NTK AUDIO TOOLS / 01</p><h1>Recorder Studio</h1><p>Capture a short take in your browser. Listen back, download it, and decide what belongs in the next edition.</p></div>
+<section id="studio" aria-labelledby="studio-title" class="studio"><div class="bar"><h2 id="studio-title">Recording desk</h2><span class="badge" id="phase">READY</span></div>
+<div class="face"><div><p class="eyebrow">TAKE TIMER</p><output id="timer" aria-label="Elapsed recording time">00:00</output></div><div class="meter"><label for="level">Input level</label><meter id="level" min="0" max="1" value="0"></meter><small id="format">Browser chooses the audio format</small></div></div>
+<div class="controls"><button id="start" class="primary">Record microphone</button><button id="sample">Record test tone</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button></div>
+<p id="status" role="status" aria-live="polite">Mic access is only requested when you press Record. Audio stays in this tab.</p>
+<div id="result" hidden><h3>Latest take</h3><audio id="player" controls aria-label="Play latest recording"></audio><a id="save" class="button" download>Download take</a><small>Download before starting another take or closing this tab.</small></div>
+<p class="fine">Preview limits: up to two minutes per take. Keep this tab open and in view. It does not recover unsaved takes after refresh.</p></section>
+<section id="review"><p class="eyebrow">FEATURE REVIEW</p><h2>What to try next</h2><div class="cards">
+<article><span class="badge">TRY HERE</span><h3>Record, pause &amp; export</h3><p>Test the microphone or use a test tone without mic access. Check the meter, listen to the take and download it.</p></article>
+<article><span class="badge">WINDOWS PREVIEW</span><h3>Church &amp; studio tools</h3><p>Line In or USB input when recognized by Windows, headphone monitoring, Mini mode, raw WAV backup and generator-hum cleanup. These are not part of this browser preview.</p></article>
+<article><span class="badge">FOR REVIEW</span><h3>Decide what comes next</h3><p>Pick priorities: input selection, longer takes, recovery, cleanup controls, or export formats. Android and desktop changes come after review.</p></article></div></section>
+<section id="editions"><p class="eyebrow">PLATFORM EDITIONS</p><h2>Choose how to use Recorder</h2><div class="cards">
+<article><h3>Browser preview</h3><p>No install or account. Use the desk above or host these static files yourself over HTTPS.</p><a href="https://appdevmanwill.github.io/ntk-recorder/NTK-Recorder-Web-Preview.zip" download>Download self-host ZIP</a></article>
+<article><h3>Portable Windows</h3><p>Existing native Windows x64 build, Preview 7. No installer. This unsigned preview may show a Windows warning.</p><a href="https://github.com/exponentialdegree/ntk-recorder/releases/download/v0.1.0-native-portable.7/NTK-Recorder-Native-Windows-x64.exe">Download Windows EXE</a> · <a href="https://github.com/exponentialdegree/ntk-recorder/releases/tag/v0.1.0-native-portable.7">Release notes</a></article>
+<article><h3>Android</h3><p>No native Android release yet. You can try the browser desk on a compatible phone, but that is not an Android app.</p></article></div></section>
+</main><footer><a href="https://github.com/appdevmanwill/ntk-recorder">App Dev Manwill · GitHub source</a><span>Browser review preview</span></footer></body></html>
+
