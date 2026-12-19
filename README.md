@@ -1,16 +1,16 @@
 # NTK Recorder
-**[Product and downloads](https://appdevmanwill.github.io/ntk-recorder/product.html)** | **[Open the browser recorder](https://appdevmanwill.github.io/ntk-recorder/)** | **[Download Windows EXE](https://github.com/exponentialdegree/ntk-recorder/releases/download/v0.1.0-native-portable.7/NTK-Recorder-Native-Windows-x64.exe)** | **[Download Android APK](https://github.com/appdevmanwill/ntk-recorder/releases/download/v0.1.0-android-preview.1/NTK-Recorder-Android-Preview-1.apk)** | **[Self-host web ZIP](https://appdevmanwill.github.io/ntk-recorder/NTK-Recorder-Web-Preview.zip)**
+**[Product and downloads](https://appdevmanwill.github.io/ntk-recorder/product.html)** | **[Open the browser recorder](https://appdevmanwill.github.io/ntk-recorder/)** | **[Download Windows EXE](https://github.com/exponentialdegree/ntk-recorder/releases/download/v0.1.0-native-portable.7/NTK-Recorder-Native-Windows-x64.exe)** | **[Download Android APK](https://github.com/appdevmanwill/ntk-recorder/releases/download/v0.1.0-android-preview.2/NTK-Recorder-Android-Preview-2.apk)** | **[Self-host web ZIP](https://appdevmanwill.github.io/ntk-recorder/NTK-Recorder-Web-Preview.zip)**
 
 ## Pick your edition
 - **Web:** Open the Level Desk. Choose **Settings > Record test tone** to try without microphone access, then **Stop and save**. Download the original WAV and the cleaned WAV if cleanup ran. Short takes, optional local browser recovery, and browser-dependent extra formats. No account or launcher required.
 - **Windows 10/11 x64:** Download and open the existing portable EXE directly. No installer. The build is unsigned, so Windows may show a warning; check its [official release notes and checksum](https://github.com/exponentialdegree/ntk-recorder/releases/tag/v0.1.0-native-portable.7).
-- **Android 8 or later:** Download [Android Preview 1](https://github.com/appdevmanwill/ntk-recorder/releases/tag/v0.1.0-android-preview.1). This is a native app, not the web version in a wrapper. Try the test tone before granting microphone access. Record, pause, play and export an original WAV or cleaned WAV. This signed preview was verified in the Android emulator; real phone and USB/Line In testing is still pending.
+- **Android 8 or later:** Download [Android Preview 2](https://github.com/appdevmanwill/ntk-recorder/releases/tag/v0.1.0-android-preview.2). This is a native app, not the web version in a wrapper. Try the test tone before granting microphone access. Record, pause, play and export an original WAV or cleaned WAV. This signed preview was verified in the Android emulator; real phone and USB/Line In testing is still pending.
 - **Host the web app:** Extract the web ZIP and upload its files to an HTTPS static host. See SELF-HOST.md in the ZIP. No backend or database is needed.
 
 ## Build from source, with or without an AI assistant
 - **Web:** Start with the web ZIP or [Pages source](https://github.com/appdevmanwill/ntk-recorder/tree/gh-pages). No compiler is needed to serve the files.
 - **Windows:** Use the [Preview 7 native Win32 source](https://github.com/appdevmanwill/ntk-recorder/tree/v0.1.0-native-portable.7/native-windows), not the old wrapper.
-- **Android:** Use the [Android Preview 1 source and build guide](https://github.com/appdevmanwill/ntk-recorder/tree/v0.1.0-android-preview.1/android-native). The public APK is signed; a local APK signed with a different key cannot update it in place.
+- **Android:** Use the [Android Preview 2 source and build guide](https://github.com/appdevmanwill/ntk-recorder/tree/v0.1.0-android-preview.2/android-native). The public APK is signed; a local APK signed with a different key cannot update it in place.
 - **Example to give your AI:** "Open the build guide for my edition. Show me how to run a test tone locally and save the result. Do not publish anything."
 
 ## Historical browser studio
