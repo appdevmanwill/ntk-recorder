@@ -1,7 +1,9 @@
 # NTK Recorder Level Desk browser preview
-Extract the ZIP and serve its files over HTTPS. For local testing, use localhost. Open index.html through the host, not by double-clicking. All capture and audio processing happens in the browser; no backend is required.
+Extract the ZIP and serve its files over HTTPS. For local testing use localhost. No backend, installation, or account is needed.
 
-Start with Settings > Record test tone. This generates 440 Hz plus 50 Hz noise and requires no microphone. For a real take, press Record, approve the microphone, and Stop and save. Download both WAV files before refreshing or leaving. The original WAV is not passed through the cleanup filter but does use the selected recording level. Learn generator hum is a browser implementation for steady tones around 50 Hz and does not save calibration audio. Audition it on your actual mixer before relying on it. Mini mode is compact within the tab, not always on top. Monitoring defaults to off; use headphones. Browser device visibility varies.
+Try Settings > Record test tone without giving access to your microphone. Choose an available input, learn steady 50 Hz hum, record a take of up to two minutes and download the original WAV and a cleaned WAV when cleanup ran. Extra formats depend on encoders in your browser. All processing stays on this device. Use headphones if you turn on monitoring. Mini mode is in the tab.
 
-This preview is limited to two-minute WAV takes and doesn't offer native MP3/AAC/Ogg export, automatic fault/silence pause, durable recovery or a native Android app. The self-host ZIP link on the site downloads the canonical hosted package; the ZIP does not contain itself.
+Settings > Keep a recovery copy is off by default. When enabled, chunks are stored periodically in this browser's site storage; use Recording files to recover, download and explicitly remove a copy. The end of an interrupted take may be missing. Clearing site data or closing private browsing may remove copies. Always download important recordings. Avoid recovery on shared devices. The browser stores up to five recovery records and never silently deletes them to make room.
+
+Auto silence pauses after the selected quiet interval and resumes when sound returns. A lost input ends the take and keeps audio already captured. Actual church mixer, mobile capture and Windows-equivalent codec coverage remain separate checks. No native Android or new desktop app is included.
 
