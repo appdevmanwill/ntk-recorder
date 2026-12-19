@@ -5,5 +5,6 @@ Try Settings > Record test tone without giving access to your microphone. Choose
 
 Settings > Keep a recovery copy is off by default. When enabled, chunks are stored periodically in this browser's site storage; use Recording files to recover, download and explicitly remove a copy. The end of an interrupted take may be missing. Clearing site data or closing private browsing may remove copies. Always download important recordings. Avoid recovery on shared devices. The browser stores up to five recovery records and never silently deletes them to make room.
 
-Auto silence pauses after the selected quiet interval and resumes when sound returns. A lost input ends the take and keeps audio already captured. Actual church mixer, mobile capture and Windows-equivalent codec coverage remain separate checks. No native Android or new desktop app is included.
+Auto silence pauses after the selected quiet interval and resumes when sound returns. A lost input ends the take and keeps audio already captured. Actual church mixer, mobile capture and Windows-equivalent codec coverage remain separate checks. The native Android preview is a separate download: https://github.com/appdevmanwill/ntk-recorder/releases/tag/v0.1.0-android-preview.1. This ZIP does not include Android or Windows software.
+
 
